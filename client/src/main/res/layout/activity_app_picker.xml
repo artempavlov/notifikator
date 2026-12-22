@@ -11,6 +11,12 @@
         android:queryHint="@string/search_apps_hint"
         android:iconifiedByDefault="false" />
 
+    <ProgressBar
+        android:id="@+id/appListLoading"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center_horizontal" />
+
     <ListView
         android:id="@+id/appListView"
         android:layout_width="match_parent"
