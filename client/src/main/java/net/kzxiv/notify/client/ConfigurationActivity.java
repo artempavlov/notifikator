@@ -24,18 +24,14 @@ import android.widget.Toast;
 
 public class ConfigurationActivity extends PreferenceActivity
 {
+    private static final int REQUEST_TEST_NOTIFICATION_PERMISSION = 1;
+
     protected void onCreate(Bundle savedInstanceState)
     {
         super.onCreate(savedInstanceState);
 
         PreferenceManager.setDefaultValues(this, R.xml.preferences, false);
         addPreferencesFromResource(R.xml.preferences);
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-                requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 1);
-            }
-        }
 
         if (!isNotificationListenerEnabled()) {
             Toast.makeText(this, R.string.notification_access_required, Toast.LENGTH_LONG).show();
@@ -54,43 +50,62 @@ public class ConfigurationActivity extends PreferenceActivity
     }
     public boolean onPreferenceTreeClick(PreferenceScreen preferenceScreen, Preference preference)
     {
-        int NOTIFICATION_ID = 0;
-        String CHANNEL_ID = "notifikator";
-
-        Resources res = getResources();
-        if (res.getString(R.string.key_send).equals(preference.getKey()))
+        if (getString(R.string.key_send).equals(preference.getKey()))
         {
-            NotificationManager mgr = (NotificationManager) getSystemService(Service.NOTIFICATION_SERVICE);
-            Notification.Builder nb = new Notification.Builder(this);
-
-            nb.setContentTitle(res.getString(R.string.notification_title));
-            nb.setContentText(res.getString(R.string.notification_text));
-            nb.setSmallIcon(R.drawable.mask);
-
-            BitmapDrawable largeIconDrawable = (BitmapDrawable) res.getDrawable(R.drawable.icon);
-            Bitmap largeIconBitmap = largeIconDrawable.getBitmap();
-            nb.setLargeIcon(largeIconBitmap);
-
-            // `VERSION_CODES.O` means SDK 26
-            // Thanks Google, very readable
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
-                // notification channel setup
-                NotificationChannel mChannel = null;
-                mChannel = new NotificationChannel(CHANNEL_ID, CHANNEL_ID, NotificationManager.IMPORTANCE_LOW);
-                mChannel.setDescription("");
-                mChannel.enableLights(true);
-                mChannel.setLightColor(Color.GREEN);
-                mChannel.enableVibration(false);
-                mgr.createNotificationChannel(mChannel);
-
-                nb.setChannelId(CHANNEL_ID);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
+            {
+                requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},
+                    REQUEST_TEST_NOTIFICATION_PERMISSION);
             }
-
-            mgr.notify(NOTIFICATION_ID, nb.build());
-            return false;
+            else
+            {
+                sendTestNotification();
+            }
+            return true;
         }
 
         return super.onPreferenceTreeClick(preferenceScreen, preference);
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults)
+    {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == REQUEST_TEST_NOTIFICATION_PERMISSION
+            && grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED)
+        {
+            sendTestNotification();
+        }
+    }
+
+    private void sendTestNotification()
+    {
+        String channelId = "notifikator";
+        Resources res = getResources();
+        NotificationManager mgr = (NotificationManager) getSystemService(Service.NOTIFICATION_SERVICE);
+        Notification.Builder nb = new Notification.Builder(this);
+
+        nb.setContentTitle(res.getString(R.string.notification_title));
+        nb.setContentText(res.getString(R.string.notification_text));
+        nb.setSmallIcon(R.drawable.mask);
+
+        BitmapDrawable largeIconDrawable = (BitmapDrawable) res.getDrawable(R.drawable.icon);
+        Bitmap largeIconBitmap = largeIconDrawable.getBitmap();
+        nb.setLargeIcon(largeIconBitmap);
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
+        {
+            NotificationChannel channel = new NotificationChannel(channelId, channelId, NotificationManager.IMPORTANCE_LOW);
+            channel.setDescription("");
+            channel.enableLights(true);
+            channel.setLightColor(Color.GREEN);
+            channel.enableVibration(false);
+            mgr.createNotificationChannel(channel);
+            nb.setChannelId(channelId);
+        }
+
+        mgr.notify(0, nb.build());
     }
 
     private boolean isNotificationListenerEnabled()
